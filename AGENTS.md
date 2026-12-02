@@ -71,4 +71,4 @@ icx-mcp/
 - The switch account is privilege 0 (full admin), which RESTCONF requires. Treat its credentials as admin credentials: keep them only in `.env` / Kubernetes Secrets, never log them, and keep the MCP endpoint off untrusted networks.
 - Redact secrets (passwords, hashes, keys, SNMP communities) from every output, including raw RESTCONF payloads: `/restconf/data/system` includes AAA user password hashes.
 - After a RESTCONF 401/403, back off instead of retrying, so failed logins don't pile up on the switch.
-- Connection timeouts, retries, and proper session cleanup are required.
+- Connection timeouts, retries, and proper session cleanup are required. Reuse one SSH session (idle timeout + close on shutdown) rather than logging in per call.

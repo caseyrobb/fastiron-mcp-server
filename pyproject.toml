@@ -1,6 +1,6 @@
 [project]
 name = "icx-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only MCP server for a Ruckus ICX 7450 (FastIron 09.0.10k): RESTCONF first, SSH fallback."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -41,6 +41,7 @@ only-include = [
     "docker",
     "k8s",
     "README.md",
+    "CHANGELOG.md",
     "AGENTS.md",
     "ARCHITECTURE.md",
     "LICENSE",
@@ -59,3 +60,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+# Verbatim switch CLI output in fixtures.
+"tests/test_lldp_logs.py" = ["E501"]

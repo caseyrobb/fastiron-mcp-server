@@ -20,6 +20,8 @@ recommended changes come back as FastIron CLI for a person to review and apply.
 | `get_poe_status` | PoE budget, per-port power, class, PD type, priority, faults | RESTCONF | `show inline power` |
 | `get_stp_status` | STP/RSTP/MSTP per instance: root, root port, port roles and states, edge ports | RESTCONF | `show 802-1w`, `show span` |
 | `get_vlans` | VLANs and tagged/untagged membership | RESTCONF | `show vlan` |
+| `get_lldp_neighbors` | Neighbor name, remote port, chassis MAC, management IPs, capabilities, description | RESTCONF (LLDP enablement) | `show lldp neighbors detail` |
+| `get_logs` | Log buffer, newest first, filtered by severity, facility, regex or time; counts by severity and facility; timestamps aligned to the switch clock | – | `show clock` + `show logging` |
 | `get_running_config` | CLI text (filter by `section`/`match`) or YANG JSON (`yang_path`), secrets redacted | SSH (cli) / RESTCONF (yang) | the other one |
 | `run_show_command` | Raw output of one allowlisted `show` command | SSH | – |
 
@@ -55,13 +57,17 @@ recommended changes come back as FastIron CLI for a person to review and apply.
 | PoE | power used and allocated (mW → W), priority | oper state, PD type, class, chassis budget (`show inline power`) |
 | STP | `/restconf/data/stp`: per-VLAN priority, edge-port, BPDU guard (**config only**) | root bridge, port roles and states (`show 802-1w`) |
 | System | hostname; model, temperatures, PSU and fan status (`/components`) | version, serial, uptime, CPU, memory |
+| LLDP | `/restconf/data/lldp`: global and per-port enablement (**neighbors always empty**) | neighbor table (`show lldp neighbors detail`) |
+| Logs | – (no YANG model) | `show logging`, with `show clock` for year and time zone |
 | Running config | YANG config datastore (default) | CLI text when `section`, `match` or `list_sections` is used |
 
 RESTCONF port names (`ethernet 1/1/1`, `ve 98`, `management 1`) are converted to CLI
 style (`1/1/1`, `ve98`, `mgmt1`) so both backends name ports the same way. Results that
 combine backends have `source: "restconf+ssh"` and list `ssh_supplemented_fields`.
-Each SSH-backed call adds about 10 s (SSH login on the ICX); RESTCONF-only calls take
-about 1 s.
+SSH uses one reused session: the first SSH-backed call logs in (about 10 s on the
+ICX), and later calls take about 1–2 s. The session closes after
+`ICX_SSH_IDLE_TIMEOUT` seconds idle (default 300) and reconnects automatically.
+RESTCONF-only calls take about 1 s.
 
 ## Run locally (stdio)
 
@@ -150,7 +156,7 @@ contains secrets.
 | Running config | YANG JSON via RESTCONF by default (REST first). CLI text over SSH for `section` / `match` / `list_sections` or `format="cli"`, which is what change recommendations are written in. Secrets are always redacted, including the AAA password hashes inside `/restconf/data/system`. |
 | TLS | `ICX_VERIFY_TLS=true` by default. The ICX uses a self-signed cert, so either give it a CA bundle path (preferred) or set `false`. |
 | Retries | 2 retries with exponential backoff on connection errors, timeouts and 5xx. 401/403 fail fast. 400/404/405/501 move on to the next candidate path. |
-| SSH | A short-lived session per call (always disconnected), calls serialized, `ruckus_fastiron` driver (it sends `skip-page-display`). Commands must match a `show` allowlist. `; \| & $` and newlines are rejected. |
+| SSH | One reused session (`ruckus_fastiron` driver, which sends `skip-page-display`), calls serialized, closed after `ICX_SSH_IDLE_TIMEOUT` idle seconds and on shutdown, reconnected once if dropped. Commands must match a `show` allowlist. `; \| & $` and newlines are rejected. |
 | Logging | Goes to stderr (stdout is the stdio protocol). Passwords are scrubbed by a log filter. `httpx`, `paramiko` and `netmiko` are kept at WARNING unless `ICX_DEBUG=true`. |
 | MCP SDK | Pinned to `mcp<2`. SDK v2 renamed `FastMCP` to `MCPServer`, so migrating is a separate, deliberate step. |
 | Python | 3.12+ (the container uses 3.12). |
@@ -180,8 +186,7 @@ build on every push and PR. To release:
 repository secrets `QUAY_USERNAME` and `QUAY_PASSWORD` (a Quay robot account with
 write access to the repository).
 
-## Roadmap (not in v1)
+## Roadmap
 
-`get_lldp_neighbors` and `get_logs` as structured tools (use `run_show_command`
-for now). Multi-switch inventory, caching, and write tools. Write tools would only
-come with dry-run and explicit human approval.
+A multi-switch inventory and caching. Write tools would only come with dry-run and
+explicit human approval.

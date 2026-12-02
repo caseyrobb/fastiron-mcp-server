@@ -256,7 +256,8 @@ def register(mcp: FastMCP, b: Backends) -> None:
         configured or whether the server is set up.
         """
         return {"devices": [b.settings.public_view()],
-                "resolved_restconf_paths": b.restconf.resolved_paths}
+                "resolved_restconf_paths": b.restconf.resolved_paths,
+                "ssh_session": b.ssh.status()}
 
     @mcp.tool(name="discover_restconf", annotations=RO)
     async def discover_restconf() -> dict[str, Any]:

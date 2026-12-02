@@ -19,7 +19,7 @@ from . import __version__
 from .inventory import Settings, get_settings
 from .restconf_client import RestconfClient
 from .ssh_client import SSHClient
-from .tools import cli, config, interfaces, poe, stp, system, vlans
+from .tools import cli, config, interfaces, lldp, logs, poe, stp, system, vlans
 from .tools._common import Backends
 
 INSTRUCTIONS = """\
@@ -79,7 +79,7 @@ def build_server(settings: Settings | None = None) -> tuple[FastMCP, Backends]:
         log_level=settings.log_level.upper(),
     )
 
-    for module in (system, interfaces, poe, stp, vlans, config, cli):
+    for module in (system, interfaces, poe, stp, vlans, lldp, logs, config, cli):
         module.register(mcp, backends)
 
     @mcp.custom_route("/health", methods=["GET"])
@@ -114,6 +114,7 @@ async def _amain(settings: Settings) -> None:
             await mcp.run_stdio_async()
     finally:
         await backends.restconf.aclose()
+        await backends.ssh.aclose()
 
 
 def main() -> None:

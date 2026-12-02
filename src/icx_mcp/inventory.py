@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     ssh_enabled: bool = True
     ssh_port: int = 22
     ssh_timeout: float = 30.0
+    # Keep one SSH session open this long after the last command (0 = per-call sessions).
+    ssh_idle_timeout: float = 300.0
+    # Minutes FastIron log timestamps differ from `show clock` (log - clock). Unset =
+    # auto-detect from this server's own SSH login line. Observed: -60 on 09.0.10k.
+    log_time_offset_minutes: float | None = None
     # Optional separate SSH creds; default to the RESTCONF ones.
     ssh_username: str = ""
     ssh_password: SecretStr = SecretStr("")
@@ -108,7 +113,8 @@ class Settings(BaseSettings):
                 "base_url": self.restconf_base_url if self.host else None,
                 "verify_tls": self.tls_verify if isinstance(self.tls_verify, bool) else "ca-bundle",
             },
-            "ssh": {"enabled": self.ssh_enabled, "port": self.ssh_port},
+            "ssh": {"enabled": self.ssh_enabled, "port": self.ssh_port,
+                    "idle_timeout_s": self.ssh_idle_timeout},
             "username_set": bool(self.username),
             "password_set": bool(self.password.get_secret_value()),
         }
