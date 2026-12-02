@@ -48,17 +48,23 @@ LLM Client (Claude Desktop / Cursor / custom)
 | STP | `/restconf/data/stp` | `rapid-pvst` per VLAN; **config only**: all `state` containers are empty |
 | System | `/restconf/data/system` | hostname, DNS, NTP, AAA users (includes password hashes, redact) |
 | Platform | `/restconf/data/components` | model, temperatures, PSU and fan status |
-| LLDP | `/restconf/data/lldp` | |
+| LLDP | `/restconf/data/lldp` | global and per-port `enabled` only; `neighbors` is always `{}` (also per-interface and with `content=nonconfig`) |
 | Config datastore | `/restconf/data?content=config` | ~40 KB JSON |
 
 - Not available via RESTCONF (SSH fills in): firmware version, serial, uptime, CPU,
   memory; live STP state (root, roles, port states); PoE oper state, PD type, class,
-  chassis budget; CLI-format running config.
+  chassis budget; LLDP neighbors; the log buffer (no YANG model); CLI-format
+  running config.
 
 ### SSH Client (fallback)
 
 - Netmiko with `device_type` that works for FastIron (or generic)
 - Always sends `terminal length 0` (or equivalent)
+- One reused session: opened on first use, serialized, closed after
+  `ICX_SSH_IDLE_TIMEOUT` idle seconds (default 300) and on shutdown; a dropped session
+  is reopened once (safe because only show commands are sent)
+- Log buffer timestamps on 09.0.10k are 60 min behind `show clock`; `get_logs`
+  calibrates using the session's own login line (override: `ICX_LOG_TIME_OFFSET_MINUTES`)
 - Strict allowlist of show commands
 - Light parsing into structured dicts when easy
 
@@ -74,7 +80,8 @@ LLM Client (Claude Desktop / Cursor / custom)
 | `get_vlans`           | RESTCONF       | VLAN list + membership             |
 | `get_stp_status`      | RESTCONF + SSH | Priorities, edge-port, BPDU guard (REST); root, roles, port states (SSH) |
 | `get_running_config`  | RESTCONF or SSH| YANG by default; CLI text for section/match filters |
-| `get_logs`            | RESTCONF or SSH| Recent filtered logs               |
+| `get_lldp_neighbors`  | RESTCONF + SSH | LLDP enablement (REST); neighbor table (SSH) |
+| `get_logs`            | SSH            | `show logging` + `show clock`; severity/facility/regex/time filters; hides this server's own SSH logins |
 | `run_show_command`    | SSH            | Allowlist only                     |
 
 ### Deployment
@@ -98,4 +105,5 @@ LLM Client (Claude Desktop / Cursor / custom)
 - Write tools with dry-run + human approval
 - Multi-switch parallel queries
 - Caching layer
+- Multi-switch inventory
 - Full OpenConfig compliance beyond what Ruckus exposes
