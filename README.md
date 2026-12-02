@@ -1,5 +1,7 @@
 # icx-mcp
 
+[![Docker Repository on Quay](https://quay.io/repository/carobb/fastiron-mcp-server/status "Docker Repository on Quay")](https://quay.io/repository/carobb/fastiron-mcp-server)
+
 An [MCP](https://modelcontextprotocol.io) server that gives an AI agent live,
 structured access to a **Ruckus ICX 7450 running FastIron 09.0.10k**, so it can
 explain switch state and recommend configuration changes. It has no write tools:
