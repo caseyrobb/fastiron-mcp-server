@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: icx-mcp-config
+  labels: {app.kubernetes.io/name: icx-mcp}
+data:
+  ICX_HOST: "192.168.1.2"
+  ICX_NAME: "icx7450"
+  ICX_TRANSPORT: "streamable-http"
+  ICX_HTTP_HOST: "0.0.0.0"
+  ICX_HTTP_PORT: "8000"
+  ICX_RESTCONF_PORT: "443"
+  # "true", "false", or a CA bundle path (see the commented ca volume below)
+  ICX_VERIFY_TLS: "false"
+  ICX_TIMEOUT: "15"
+  ICX_RETRIES: "2"
+  ICX_SSH_ENABLED: "true"
+  ICX_LOG_LEVEL: "INFO"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: icx-mcp
+  labels: {app.kubernetes.io/name: icx-mcp}
+spec:
+  # One replica: a single switch with a small SSH/RESTCONF session limit.
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: icx-mcp}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: icx-mcp}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: icx-mcp
+          image: quay.io/carobb/fastiron-mcp-server:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          envFrom:
+            - configMapRef: {name: icx-mcp-config}
+            - secretRef: {name: icx-mcp-credentials}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 2
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            # - {name: icx-ca, mountPath: /etc/icx-ca, readOnly: true}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 32Mi}
+        # To verify the switch's TLS cert, put its CA/cert in a ConfigMap and set
+        # ICX_VERIFY_TLS=/etc/icx-ca/ca.pem
+        # - name: icx-ca
+        #   configMap: {name: icx-ca}

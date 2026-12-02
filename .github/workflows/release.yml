@@ -1,0 +1,101 @@
+name: Release
+
+# Push a tag like v0.1.0 (must match the version in pyproject.toml) to publish:
+#   - a multi-arch container image to Quay (quay.io/carobb/fastiron-mcp-server)
+#   - a GitHub Release with generated notes and the wheel/sdist attached
+#
+# Required repository secrets:
+#   QUAY_USERNAME  - Quay robot account name (e.g. carobb+github_actions)
+#   QUAY_PASSWORD  - that robot account's token
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: quay.io/carobb/fastiron-mcp-server
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e '.[dev]'
+      - run: ruff check src tests
+      - run: pytest -q
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          mod=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/icx_mcp/__init__.py)
+          echo "tag=$tag pyproject=$pkg __init__=$mod"
+          [ "$tag" = "$pkg" ] && [ "$tag" = "$mod" ] || { echo "::error::Tag v$tag does not match package version ($pkg / $mod)"; exit 1; }
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build wheel and sdist
+        run: |
+          pip install build
+          python -m build
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: quay.io
+          username: ${{ secrets.QUAY_USERNAME }}
+          password: ${{ secrets.QUAY_PASSWORD }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cat > notes.md <<NOTES
+          ## Container image
+
+          \`\`\`
+          docker pull ${IMAGE}:${GITHUB_REF_NAME#v}
+          \`\`\`
+          Digest: \`${DIGEST}\` (linux/amd64, linux/arm64)
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes --verify-tag

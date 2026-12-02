@@ -1,0 +1,61 @@
+[project]
+name = "icx-mcp"
+version = "0.1.0"
+description = "Read-only MCP server for a Ruckus ICX 7450 (FastIron 09.0.10k): RESTCONF first, SSH fallback."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "mcp>=1.9,<2",  # v2 renamed FastMCP -> MCPServer; migrate deliberately
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "pyyaml>=6.0",
+    "netmiko>=4.3",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+icx-mcp = "icx_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/icx_mcp"]
+
+# Explicit allowlist: never let local files such as .env (real credentials) into the sdist.
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/icx_mcp",
+    "tests",
+    "docker",
+    "k8s",
+    "README.md",
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "LICENSE",
+    ".env.example",
+]
+exclude = [".env", "**/__pycache__"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC"]
