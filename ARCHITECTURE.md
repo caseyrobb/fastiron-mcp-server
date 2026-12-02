@@ -5,6 +5,8 @@
 MCP server for a single ICX 7450 (FastIron 09.0.10k). Its tools only query the switch.  
 RESTCONF is the primary data path; SSH is used only for data the REST API does not expose.  
 Designed to run both locally (stdio) and in Kubernetes (streamable HTTP).
+
+```
 LLM Client (Claude Desktop / Cursor / custom)
         │
         │  MCP (stdio locally or streamable HTTP in k8s)
@@ -28,6 +30,7 @@ LLM Client (Claude Desktop / Cursor / custom)
               ▼
         ICX 7450 Switch
      (RESTCONF :443 + SSH :22)
+```
 
 ## Key Components
 
